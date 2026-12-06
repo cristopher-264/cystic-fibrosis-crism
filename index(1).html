@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Mucus Tunnel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* VOICE: playful retro arcade, a livestream game show
+   IDEA: an 8-bit cartridge level: a pipe tunnel clogged by six living mucus walls
+   PICTURE: the pixel tunnel itself, with a little scientist and blinking slime
+   COLOUR and TYPE: night purple ground, slime green, gold accent; Press Start 2P + VT323
+   LAYOUT: one 9:16 stage (TikTok frame): tunnel on top, question cartridge panel below */
+:root{color-scheme:dark;--bg:#07040f;--ink:#f4f4f8;--slime:#9cc23a;--gold:#ffd166;--red:#ff5c7a;--panel:#1b1036;--line:#8f7bff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+body{display:grid;place-items:center;font:16px/1.3 "VT323",monospace;background:radial-gradient(circle at 50% 40%,#1d1238,#07040f 70%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.px{font-family:"Press Start 2P",monospace}
+#stage{position:relative;height:min(100dvh,177.78vw);aspect-ratio:9/16;container-type:size;overflow:hidden;background:#0b0716;box-shadow:0 0 0 3px #2d1f5c,0 0 60px #000}
+#stage canvas.full{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#fx{pointer-events:none;z-index:9}
+.ov{position:absolute;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:5}
+.ov.show{opacity:1;pointer-events:auto}
+.box{background:var(--panel);border:.5cqh solid var(--ink);box-shadow:0 0 0 .5cqh #000,0 1cqh 0 .5cqh rgba(0,0,0,.5);padding:1.8cqh 3.5cqw}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:.4cqh dashed var(--gold);outline-offset:.4cqh}
+.blink{animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.25}}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="g" class="full" width="180" height="320"></canvas>
+
+<style>
+.hud{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:2cqw;padding:2cqh 3.5cqw;font-size:1.35cqh;text-shadow:.3cqh .3cqh 0 #000}
+.hud b{color:var(--gold);font-weight:400}
+.pips{display:flex;gap:.7cqh}.pips i{width:2.1cqh;height:2.1cqh;background:#3b2a12;border:.3cqh solid #000;box-shadow:inset 0 -.4cqh 0 #24170a}
+.pips i.on{background:var(--slime);box-shadow:inset 0 -.4cqh 0 #4f6b12}
+.hud button{background:none;border:.3cqh solid var(--ink);padding:.6cqh 1cqh;font-size:1.1cqh}
+</style>
+<div class="hud px">
+  <span>LVL <b>CF</b></span>
+  <span class="pips" id="pips"></span>
+  <button id="mute" class="px" aria-label="Toggle sound">SND ON</button>
+</div>
+
+<style>
+#title{left:4cqw;right:4cqw;bottom:4cqh;text-align:center}
+#title h1{margin:0 0 1.2cqh;font-size:4.2cqh;line-height:1.15;color:var(--gold);text-shadow:.5cqh .5cqh 0 #c1121f,1cqh 1cqh 0 #000;font-weight:400}
+#title .sub{font-size:1.5cqh;color:var(--slime);margin:0 0 1.6cqh}
+#title p{font-size:2.9cqh;margin:0 0 2cqh}
+.big{display:inline-block;background:var(--slime);color:#1b1036;border:.5cqh solid #000;box-shadow:inset 0 -.8cqh 0 #4f6b12;font-size:1.9cqh;padding:1.6cqh 3cqw}
+.keys{font-size:2.2cqh!important;opacity:.7;margin:1.8cqh 0 0!important}
+</style>
+<div id="title" class="ov box show">
+  <h1 class="px">THE MUCUS<br>TUNNEL</h1>
+  <div class="sub px">A cystic fibrosis mystery</div>
+  <p>Six living slime walls block the way out. Answer each question correctly to dissolve one and escape.</p>
+  <button class="big px" id="startBtn">PRESS START</button>
+  <p class="keys">Space start &middot; 1&ndash;4 answer &middot; M mute &middot; R restart &middot; F fullscreen</p>
+</div>
+
+<style>
+#panel{left:3cqw;right:3cqw;top:55cqh;bottom:2cqh;padding:1.5cqh 3cqw;display:flex;flex-direction:column;transform:translateY(8cqh)}
+#panel.show{transform:none}
+#panel .lab{font-size:1.3cqh;color:var(--gold);margin-bottom:.8cqh}
+#qtext{font-size:2.85cqh;line-height:1.02;margin:0 0 1.1cqh}
+#opts{display:grid;gap:.8cqh;flex:1;align-content:start}
+.opt{display:flex;align-items:center;gap:2cqw;text-align:left;background:#2d1f5c;border:.35cqh solid var(--line);padding:.5cqh 2cqw .8cqh;font-size:2.3cqh;line-height:.98;box-shadow:inset 0 -.4cqh 0 #1b1036;min-height:4.6cqh}
+.opt:hover:not(:disabled){background:#3b2a78}
+.opt span{flex:none;font:1.3cqh "Press Start 2P",monospace;background:var(--ink);color:#1b1036;padding:.5cqh .7cqh}
+.opt.wrong{background:#4a1626;border-color:var(--red);opacity:.6;text-decoration:line-through}
+.opt.right{background:#1f5c2d;border-color:#7ee081}
+#fb{font-size:2.4cqh;min-height:2.4cqh;margin-top:.6cqh;color:var(--red)}
+#fb.ok{color:#7ee081}
+.shake{animation:sh .35s}@keyframes sh{20%,60%{transform:translateX(-1.5cqw)}40%,80%{transform:translateX(1.5cqw)}}
+</style>
+<div id="panel" class="ov box" role="dialog" aria-live="polite">
+  <div class="lab px" id="qlab">QUESTION 1/6</div>
+  <p id="qtext"></p>
+  <div id="opts"></div>
+  <div id="fb"></div>
+</div>
+
+<style>
+.card{left:3cqw;right:3cqw;top:7.5cqh;bottom:2.5cqh;display:flex;flex-direction:column;align-items:center;text-align:center;gap:1.4cqh;cursor:pointer}
+.card h2{margin:0;font-size:2.7cqh;font-weight:400;color:#7ee081;text-shadow:.4cqh .4cqh 0 #000}
+.card .topic{font-size:1.3cqh;color:var(--gold)}
+.card canvas{width:100%;image-rendering:pixelated;border:.4cqh solid #000;background:#0b1a30}
+.card .cap{font-size:2.9cqh;line-height:1.08;margin:0}
+.card .hint{font-size:1.2cqh;margin-top:auto;color:var(--slime)}
+#wheel h2,#prize h2{color:var(--gold)}
+#wheel canvas,#prize canvas{border:0;background:none}
+</style>
+<div id="vis" class="ov box card">
+  <h2 class="px">CORRECT!</h2>
+  <div class="topic px" id="vtopic"></div>
+  <canvas id="vc" width="200" height="130"></canvas>
+  <p class="cap" id="vcap"></p>
+  <div class="hint px blink">SPACE / TAP &#9654; DISSOLVE THE SLIME</div>
+</div>
+
+<div id="wheel" class="ov box card">
+  <h2 class="px">YOU ESCAPED!</h2>
+  <div class="topic px">Spin for a bonus prize</div>
+  <canvas id="wc" width="200" height="200"></canvas>
+  <button class="big px" id="spinBtn">SPIN</button>
+</div>
+
+<div id="prize" class="ov box card">
+  <h2 class="px">WINNER!</h2>
+  <div class="topic px">Your prize</div>
+  <canvas id="pc" width="200" height="150"></canvas>
+  <p class="cap">You won a <b style="color:var(--gold)">gel electrophoresis machine!</b> DNA is negatively charged, so it runs toward the red (+) electrode.</p>
+  <button class="big px" id="againBtn">PLAY AGAIN</button>
+</div>
+
+<canvas id="fx" class="full" width="180" height="320"></canvas>
+</div>
+
+<script>
+{
+/* ========= EDIT YOUR QUESTIONS HERE =========
+   a   = index of the correct option (0 = first)
+   img = optional picture for the reward screen (a data: URI). Leave '' to use the built-in animation. */
+const Q=[
+ {q:'What causes cystic fibrosis?',topic:'The cause',
+  o:['Lifestyle factors, such as an unhealthy diet','Bacterial infections from contaminated drinking water','Genetic mutations that cause a misfolded protein','Viruses caught from infected animals'],a:2,img:'',
+  cap:'A mutation in the CFTR gene produces a misfolded protein. CF is inherited from parents who carry the gene, so you can’t catch it.'},
+ {q:'Which organs does cystic fibrosis mainly affect?',topic:'Organs affected',
+  o:['Skin, liver, kidneys','Pancreas, lungs, digestive tract','Heart, lungs, liver','Kidneys, spleen, pancreas'],a:1,img:'',
+  cap:'Thick, sticky mucus builds up mainly in the lungs, the pancreas and the digestive tract.'},
+ {q:'What are common symptoms of cystic fibrosis?',topic:'Symptoms',
+  o:['Excess mucus in affected organs, breathing trouble, malnutrition','Irregular heart rhythm and early heart failure','Tumors forming on many organs','High blood sugar'],a:0,img:'',
+  cap:'Mucus traps germs in the airways, causing coughing and lung infections. It also blocks digestive enzymes, so food isn’t absorbed well.'},
+ {q:'What does the affected protein, CFTR, normally do?',topic:'The CFTR protein',
+  o:['Regulates sugar levels in the blood','Opens and closes to control chloride ions moving in and out of cells','Identifies disease-causing antigens in the body','Translates mRNA into other proteins'],a:1,img:'',
+  cap:'CFTR is a gated channel. When it opens, chloride ions flow out and water follows, keeping mucus thin and slippery.'},
+ {q:'How do doctors test for CF?',topic:'Diagnosis',
+  o:['Eyesight and memory tests','Blood samples checked for red blood cell shape','A sweat test that measures how salty sweat is','CT scans to look for tumors'],a:2,img:'',
+  cap:'With faulty CFTR, sweat stays extra salty. A sweat chloride level of 60 mmol/L or higher points to CF.'},
+ {q:'How do modern CF treatments like Trikafta work?',topic:'Treatment',
+  o:['They correct misfolded CFTR proteins so the faulty chloride channels work','They activate proteins that break down mucus','Trikafta is not a treatment for cystic fibrosis','They delete the proteins that make mucus'],a:0,img:'',
+  cap:'Two “corrector” drugs help CFTR fold and reach the cell surface; a “potentiator” holds its gate open. A treatment, not a cure.'}
+];
+const PRIZES=['GEL BOX','PIPETTES','GOGGLES','PETRI','CENTRIFUGE','PCR','LAB COAT','SCOPE'];
+
+const $=id=>document.getElementById(id);
+const cv=$('g'),g=cv.getContext('2d'),fx=$('fx').getContext('2d');
+const vc=$('vc').getContext('2d'),wc=$('wc').getContext('2d'),pc=$('pc').getContext('2d');
+[g,fx,vc,wc,pc].forEach(c=>c.imageSmoothingEnabled=false);
+const W=180,H=320,CEIL=72,FLOOR=170,EXIT=760;
+const L=(a,b,p)=>a+(b-a)*p, cl=p=>Math.max(0,Math.min(1,p));
+let state='title',t=0,qi=0,camX=0,visT=0,prizeT=0,muted=false,locked=false;
+let walls=[],parts=[],confetti=[];
+const P={x:20,frame:0,ft:0,moving:false};
+const imgs=Q.map(q=>{if(!q.img)return null;const i=new Image();i.src=q.img;return i});
+
+/* ---------- sound ---------- */
+let AC=null;
+function tone(f,d,type='square',v=.07,f2=null,delay=0){
+  if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),gn=AC.createGain(),s=AC.currentTime+delay;
+  o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+d);
+  gn.gain.setValueAtTime(v,s);gn.gain.exponentialRampToValueAtTime(.001,s+d);
+  o.connect(gn).connect(AC.destination);o.start(s);o.stop(s+d+.02)}catch(e){}}
+const sfx={
+  step:()=>tone(110,.04,'triangle',.05),
+  sel:()=>tone(660,.06),
+  right:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.12,'square',.07,null,i*.08)),
+  wrong:()=>{tone(200,.35,'sawtooth',.07,90);tone(150,.35,'square',.04,70)},
+  squelch:()=>{tone(260,.5,'square',.06,40);tone(120,.6,'triangle',.08,30,.1)},
+  tick:()=>tone(1400,.025,'square',.035),
+  fan:()=>[[523,.1],[523,.1],[523,.1],[698,.3],[880,.15],[784,.15],[1047,.5]].reduce((d,[f,l])=>{tone(f,l,'square',.07,null,d);tone(f/2,l,'triangle',.06,null,d);return d+l},0)
+};
+
+/* ---------- sprites ---------- */
+const PAL={k:'#1b1330',h:'#6b3d22',s:'#f5c49c',g:'#4fd1ff',w:'#f4f4f8',b:'#3d55c9',o:'#2a2a2a'};
+const BODY=['..kkkkk...','.khhhhhk..','khhhhhhhk.','khssssssk.','kgggsgggk.','khssssssk.','.kssssssk.','..kwwwwk..','kwwwbbwwwk','kswwbbwwsk','kswwwwwwsk','.kwwwwwwk.'];
+const LEGS=[['..kbbbbk..','..kbkkbk..','..kbk.kbk.','.kook.kook'],['..kbbbbk..','.kbk..kbk.','kbk....kbk','kook..kook']];
+function spr(c,rows,x,y){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const col=PAL[r[i]];if(col){c.fillStyle=col;c.fillRect(x+i,y+j,1,1)}}})}
+
+/* ---------- scene ---------- */
+function tiles(y,h){for(let x=-(Math.floor(camX)%12);x<W;x+=12){g.fillStyle='#2f6b52';g.fillRect(x,y,12,h);g.fillStyle='#5fb38a';g.fillRect(x,y,12,2);g.fillRect(x,y,1,h);g.fillStyle='#173a2c';g.fillRect(x+11,y,1,h);g.fillRect(x,y+h-1,12,1);g.fillStyle='#9fe0c0';g.fillRect(x+3,y+4,1,1);g.fillRect(x+8,y+h-5,1,1)}}
+function drawScene(){
+  g.fillStyle='#0b0716';g.fillRect(0,0,W,H);
+  const off=Math.floor(camX*.5);
+  for(let y=CEIL;y<FLOOR;y+=8){const sh=((y-CEIL)/8)%2?8:0;for(let x=-16-(off%16)+sh;x<W+16;x+=16){g.fillStyle='#22163d';g.fillRect(x,y,15,7);g.fillStyle='#2e1f52';g.fillRect(x,y,15,1)}}
+  // back pipe
+  g.fillStyle='#1d4a3a';g.fillRect(0,92,W,6);g.fillStyle='#2f7a5c';g.fillRect(0,92,W,1);
+  for(let x=-(off%48);x<W;x+=48){g.fillStyle='#163a2d';g.fillRect(x,90,4,10)}
+  tiles(58,CEIL-58);tiles(FLOOR,22);
+  // ceiling drips
+  for(let wx=Math.floor(camX/37)*37;wx<camX+W;wx+=37){const k=wx/37,len=3+((Math.sin(t*1.5+k)+1)*3),sx=Math.round(wx-camX+(k*13)%20);
+    g.fillStyle='#9cc23a';g.fillRect(sx,CEIL,2,len);g.fillRect(sx-1,CEIL+len,4,2)}
+  // exit light
+  const ex=EXIT-camX;
+  if(ex<W+20){const gr=g.createRadialGradient(ex+30,120,4,ex+30,120,70);gr.addColorStop(0,'rgba(255,246,213,1)');gr.addColorStop(.4,'rgba(255,209,102,.6)');gr.addColorStop(1,'rgba(255,209,102,0)');
+    g.fillStyle=gr;g.fillRect(ex-50,CEIL,130,FLOOR-CEIL);g.fillStyle='#fff6d5';g.fillRect(ex+10,CEIL+6,W,FLOOR-CEIL-6)}
+}
+function drawWall(w,i){
+  const sx=Math.round(w.x-camX);if(sx<-40||sx>W+40)return;
+  if(w.gone){g.fillStyle='#6d8f22';g.fillRect(sx-16,FLOOR-2,32,2);g.fillStyle='#9cc23a';g.fillRect(sx-12,FLOOR-3,24,1);return}
+  const top=CEIL+(FLOOR-CEIL)*(1-w.h);
+  for(let y=Math.floor(top);y<FLOOR;y+=2){
+    const cap=y<top+8?(top+8-y):0,o=Math.sin(y*.25+t*3+i)*2.5*(1+w.wob*2);
+    const half=14+Math.sin(y*.11+t*1.7+i*2)*2+w.wob*4-cap*1.2;if(half<1)continue;
+    g.fillStyle='#4f6b12';g.fillRect(Math.round(sx-half-1+o),y,Math.round(half*2+2),2);
+    g.fillStyle='#9cc23a';g.fillRect(Math.round(sx-half+o),y,Math.round(half*2),2);
+    g.fillStyle='#b9dc55';g.fillRect(Math.round(sx-half+o+2),y,2,2)}
+  for(let k=0;k<6;k++){const span=Math.max(1,FLOOR-top-4),by=FLOOR-4-((t*12+k*23+i*7)%span),bx=sx+Math.sin(k*2.3+i)*8;g.fillStyle='#d6f07c';g.fillRect(Math.round(bx),Math.round(by),2,2)}
+  if(w.h>.55){const ey=Math.round(top+16+Math.sin(t*2));g.fillStyle='#fff';g.fillRect(sx-8,ey,6,5);g.fillRect(sx+2,ey,6,5);
+    g.fillStyle='#111';g.fillRect(sx-8,ey+2,2,2);g.fillRect(sx+2,ey+2,2,2);g.fillStyle='#2f4208';g.fillRect(sx-9,ey-2,5,1);g.fillRect(sx-5,ey-1,3,1);g.fillRect(sx+4,ey-1,3,1);g.fillRect(sx+6,ey-2,4,1);
+    g.fillRect(sx-4,ey+10,8,1);g.fillRect(sx-5,ey+11,1,1);g.fillRect(sx+4,ey+11,1,1)}
+}
+function drawPlayer(){const x=Math.round(P.x-camX),y=FLOOR-16;g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x,FLOOR-1,10,1);spr(g,BODY,x,y);spr(g,LEGS[P.moving?P.frame:0],x,y+12)}
+
+/* ---------- reward visuals (200x130) ---------- */
+const R=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+const C=(c,x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,Math.max(0,r),0,7);c.fill()};
+const E=(c,x,y,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill()};
+const T=(c,s,x,y,col,sz=8,al='left')=>{c.font=sz+'px "Press Start 2P"';c.fillStyle=col;c.textAlign=al;c.textBaseline='top';c.fillText(s,x,y)};
+const bgv=(c,col='#0b1a30')=>{R(c,0,0,200,130,col);for(let y=0;y<130;y+=4)R(c,0,y,200,1,'rgba(255,255,255,.025)')};
+const blink=(t,a,b)=>Math.floor(t*5)%2?a:b;
+const VIS=[
+ (c,t)=>{bgv(c);T(c,'CFTR GENE',6,4,'#9fb7e0');
+  for(let x=8;x<192;x+=4){const a=Math.sin(x*.07+t*2)*12,y1=32+a,y2=32-a;
+    if(x%8===0)R(c,x,Math.min(y1,y2)+1,2,Math.abs(y1-y2)||1,x===96?blink(t,'#ff4d6d','#ffd166'):'#3a5a8a');
+    R(c,x,y1,3,3,'#4fd1ff');R(c,x,y2,3,3,'#ff7ad9')}
+  T(c,'MUTATION',100,50,'#ff4d6d',8,'center');
+  if(t>1){R(c,99,62,2,8,'#fff');c.fillStyle='#fff';c.beginPath();c.moveTo(95,70);c.lineTo(105,70);c.lineTo(100,75);c.fill()}
+  const p=cl((t-1.6)/1.4);
+  const pts=[...Array(10)].map((_,i)=>{const nx=46+i*12,ny=96+(i%2?-5:5),a=i*2.4,r=5+(i*7%13);return[L(nx,100+Math.cos(a)*r,p),L(ny,98+Math.sin(a)*r*.7,p)]});
+  c.strokeStyle=p>.5?'#a33':'#4a8';c.lineWidth=1;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();
+  pts.forEach(([x,y])=>R(c,x-2,y-2,4,4,p>.5?'#ff5c7a':'#7ee081'));
+  T(c,p<1?'PROTEIN':'',100,116,'#9fb7e0',8,'center');if(p>=1)T(c,'MISFOLDED!',100,116,blink(t,'#ff5c7a','#ffd166'),8,'center')},
+ (c,t)=>{bgv(c);const ph=Math.floor(t/1.3)%4,on=k=>ph===k||ph===3,gl=Math.floor(t*6)%2;
+  C(c,55,16,11,'#2a4370');R(c,33,29,44,98,'#2a4370');R(c,24,31,10,58,'#2a4370');R(c,76,31,10,58,'#2a4370');C(c,55,16,9,'#3f63a0');R(c,35,31,40,96,'#3f63a0');
+  const lc=on(0)?(gl?'#ff8fa3':'#ff5c7a'):'#6a4a63';E(c,47,52,7,13,lc);E(c,63,52,7,13,lc);R(c,54,34,2,10,lc);
+  R(c,44,76,22,5,on(1)?(gl?'#ffd166':'#ffb703'):'#6a5f3a');
+  c.strokeStyle=on(2)?(gl?'#f4a261':'#e76f51'):'#5a4038';c.lineWidth=3;c.beginPath();c.moveTo(42,88);[[68,88],[68,96],[42,96],[42,104],[68,104],[68,112],[50,112],[50,122]].forEach(([x,y])=>c.lineTo(x,y));c.stroke();
+  const lab=[['LUNGS',46,0,64],['PANCREAS',74,1,66],['DIGESTIVE',96,2,68],['TRACT',106,2,0]];
+  lab.forEach(([s,y,k,fx])=>{const col=on(k)?'#fff':'#5a6f99';T(c,s,100,y,col);if(fx){R(c,fx,y+3,98-fx,1,col)}})},
+ (c,t)=>{bgv(c);[[33,'AIRWAY'],[100,'LUNGS'],[167,'GUT']].forEach(([cx,l],k)=>{if(t<k*.9)return;const lt=t-k*.9;
+  R(c,cx-31,6,62,112,'#13284a');
+  if(k===0){C(c,cx,50,24,'#ff8fa3');C(c,cx,50,18,'#2a0f1f');const r=Math.min(15,lt*6)+Math.sin(t*3);C(c,cx,50,r,'#9cc23a');C(c,cx-r/3,50-r/3,r/4,'#d6f07c');T(c,'MUCUS',cx,82,'#9cc23a',8,'center')}
+  if(k===1){const s=1+Math.sin(t*2)*.06;E(c,cx-9,56,8*s,16*s,'#ff8fa3');E(c,cx+9,56,8*s,16*s,'#ff8fa3');R(c,cx-1,26,2,18,'#ffb3c1');C(c,cx-10,62,3,'#9cc23a');C(c,cx+8,50,3,'#9cc23a');
+    const pp=(t*.8)%1;C(c,cx+12+pp*12,22-pp*6,3+pp*4,'rgba(255,255,255,'+(1-pp).toFixed(2)+')');T(c,'COUGH',cx,82,'#fff',8,'center')}
+  if(k===2){R(c,cx-27,44,54,14,'#f4a261');R(c,cx-27,48,54,6,'#3a1a10');R(c,cx+8,46,9,10,'#9cc23a');for(let e=0;e<4;e++)C(c,cx-25+((t*18+e*9)%33),51,2,'#4fd1ff');
+    T(c,'ENZYMES',cx,66,'#4fd1ff',8,'center');T(c,'BLOCKED',cx,80,'#ff5c7a',8,'center')}
+  T(c,l,cx,102,'#ffd166',8,'center')})},
+ (c,t)=>{bgv(c);T(c,'OUTSIDE CELL',196,4,'#9fb7e0',8,'right');T(c,'INSIDE CELL',196,120,'#9fb7e0',8,'right');
+  C(c,8,8,3,'#7ee081');T(c,'Cl-',14,5,'#7ee081');C(c,8,20,2,'#4fd1ff');T(c,'WATER',14,17,'#4fd1ff');
+  for(let x=3;x<200;x+=7){if(x>84&&x<116)continue;C(c,x,52,3,'#ffd166');C(c,x,78,3,'#ffd166');R(c,x-1,55,1,8,'#c9a227');R(c,x+1,67,1,8,'#c9a227')}
+  const o=cl(t-.4);R(c,86,46,10,38,'#7b5cff');R(c,104,46,10,38,'#7b5cff');R(c,86,46,10,2,'#a993ff');R(c,104,46,10,2,'#a993ff');R(c,96,46,8*(1-o),4,'#ff5c7a');
+  T(c,'CFTR',118,86,'#a993ff');if(t<2)T(c,'ATP',100,88,blink(t,'#ffd166','#fff'),8,'center');
+  for(let k=0;k<12;k++){if(t<1+k*.15)continue;const pos=pp=>{const xs=10+(k*53)%180,xe=10+(k*97)%180;
+      if(pp<.45)return[L(xs,100,pp/.45),L(114,84,pp/.45)];if(pp<.55)return[100,L(84,46,(pp-.45)/.1)];return[L(100,xe,(pp-.55)/.45),L(46,14,(pp-.55)/.45)]};
+    const p=((t-1)*.3+k/12)%1,[x,y]=pos(p);if(p>.06){const[wx,wy]=pos(p-.06);C(c,wx,wy,2,'#4fd1ff')}C(c,x,y,3,'#7ee081');R(c,x-1,y,3,1,'#0b1a30')}},
+ (c,t)=>{bgv(c);R(c,0,104,200,26,'#e8a87c');R(c,0,104,200,3,'#f5c49c');
+  for(let i=0;i<6;i++){const px=15+i*32;R(c,px,104,4,2,'#a0522d');const p=(t*.6+i*.17)%1;C(c,px+2,102-p*24,2+p*2,'rgba(159,220,255,'+(1-p*.7).toFixed(2)+')')}
+  c.fillStyle='#9fdcff';c.beginPath();c.moveTo(45,14);c.lineTo(62,46);c.arc(45,54,19,-.45,Math.PI+.45);c.closePath();c.fill();
+  for(let k=0;k<Math.min(14,t*6);k++){const a=k*2.4,r=4+(k*5%12);R(c,45+Math.cos(a)*r,56+Math.sin(a)*r*.8,2,2,'#fff')}
+  T(c,'SALTY',45,80,'#fff',8,'center');
+  const cx=148,cy=60,r=32,v=cl(t/2.5)*.9;c.lineWidth=8;
+  [[1,1.4,'#7ee081'],[1.4,1.65,'#ffd166'],[1.65,2,'#ff5c7a']].forEach(([a,b,col])=>{c.strokeStyle=col;c.beginPath();c.arc(cx,cy,r,a*Math.PI,b*Math.PI);c.stroke()});
+  const an=Math.PI*(1+v);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+Math.cos(an)*(r-6),cy+Math.sin(an)*(r-6));c.stroke();C(c,cx,cy,4,'#fff');
+  T(c,'<30',cx-r,cy+8,'#7ee081',8,'center');T(c,'60+',cx+r,cy+8,'#ff5c7a',8,'center');T(c,'SWEAT Cl-',cx,cy+22,'#fff',8,'center');
+  if(v>=.9)T(c,'HIGH!',cx,10,blink(t,'#ff5c7a','#ffd166'),8,'center')},
+ (c,t)=>{bgv(c);for(let x=3;x<200;x+=7){if(x>106&&x<134)continue;C(c,x,26,3,'#ffd166');C(c,x,46,3,'#ffd166');R(c,x,29,1,14,'#c9a227')}
+  T(c,'CELL SURFACE',4,54,'#9fb7e0');
+  if(t<1.6){const px=L(-12,34,cl(t/1.2));R(c,px-8,94,8,6,'#ff7f50');R(c,px,94,8,6,'#fff');R(c,px-8,94,16,1,'rgba(255,255,255,.5)')}
+  const f=cl((t-1.3)/1.2),m=cl((t-2.7)/1.5),ox=L(50,120,m),oy=L(98,36,m),col=f<1?'#ff5c7a':'#7ee081';
+  for(let i=0;i<12;i++){const a=i*2.1,r=4+(i*5%9),nx=i<6?-6:6,ny=-12+(i%6)*5;R(c,ox+L(Math.cos(a)*r,nx,f)-2,oy+L(Math.sin(a)*r,ny,f)-2,4,4,col)}
+  if(t<1.3)T(c,'MISFOLDED CFTR',100,116,'#ff5c7a',8,'center');
+  else if(t<4.2)T(c,'CORRECTORS FIX FOLD',100,116,'#ffd166',8,'center');
+  else{T(c,'POTENTIATOR OPENS',100,104,'#ffd166',8,'center');T(c,'WORKING!',100,116,blink(t,'#7ee081','#fff'),8,'center');
+    for(let k=0;k<9;k++){const p=((t-4.4)*.4+k/9)%1,y=L(96,-4,p),x=120+(k%3-1)*Math.max(0,Math.abs(y-36)-14)*.6;if(t>4.4+k*.12)C(c,x,y,3,'#7ee081')}}}
+];
+function drawVis(){const i=imgs[qi];if(i&&i.complete&&i.naturalWidth){bgv(vc,'#000');const s=Math.min(200/i.naturalWidth,130/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;vc.imageSmoothingEnabled=true;vc.drawImage(i,(200-w)/2,(130-h)/2,w,h)}else VIS[qi](vc,visT)}
+
+/* ---------- wheel + prize ---------- */
+let rot=0,spinning=false,spinT=0,from=0,to=0,lastSeg=0;const SEG=Math.PI*2/8,WCOL=['#ffd166','#ff5c7a','#4fd1ff','#9cc23a','#a993ff','#f4a261','#7ee081','#ff7ad9'];
+function drawWheel(){const c=wc,cx=100,cy=104,r=88;c.clearRect(0,0,200,200);C(c,cx,cy,r+8,'#000');C(c,cx,cy,r+6,'#2d1f5c');
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;C(c,cx+Math.cos(a)*(r+3),cy+Math.sin(a)*(r+3),2,(i+Math.floor(t*6))%2?'#fff6d5':'#5a4a9a')}
+  for(let i=0;i<8;i++){const a0=rot+i*SEG-Math.PI/2;c.fillStyle=WCOL[i];c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r,a0,a0+SEG);c.closePath();c.fill();c.strokeStyle='#1b1036';c.lineWidth=2;c.stroke();
+    c.save();c.translate(cx,cy);c.rotate(a0+SEG/2);T(c,PRIZES[i],r-6,-4,'#1b1036',7,'right');c.restore()}
+  C(c,cx,cy,12,'#1b1036');C(c,cx,cy,8,'#ffd166');
+  c.fillStyle='#fff';c.beginPath();c.moveTo(cx-8,4);c.lineTo(cx+8,4);c.lineTo(cx,20);c.closePath();c.fill();c.strokeStyle='#000';c.lineWidth=2;c.stroke()}
+function drawGel(c,t){c.clearRect(0,0,200,150);R(c,14,120,172,6,'rgba(0,0,0,.4)');
+  R(c,18,26,134,94,'#6c7a96');R(c,18,26,134,4,'#8fa0bf');R(c,28,36,114,76,'#9fd8ff');R(c,28,36,114,2,'#c9ecff');
+  R(c,28,32,114,3,'#111');R(c,28,112,114,3,'#e63946');T(c,'-',10,30,'#fff');T(c,'+',8,108,'#ff5c7a');
+  const lanes=[[.12,.28,.44,.6,.76,.92],[.3,.62],[.4,.82],[.22,.5,.74],[.36,.66]],p=1-(1-cl(t/3))**3;
+  lanes.forEach((b,l)=>{const x=36+l*21;R(c,x,42,13,3,'#3d5a80');b.forEach(f=>{const y=47+f*58*p;R(c,x-1,y-1,15,4,l?'rgba(123,92,255,.35)':'rgba(255,209,102,.35)');R(c,x,y,13,2,l?'#7b5cff':'#e0a800')})});
+  R(c,156,64,36,56,'#2b2d42');R(c,156,64,36,3,'#4a4d6a');R(c,160,70,28,13,'#081');T(c,'120V',174,73,Math.floor(t*2)%2?'#b8ffb0':'#7ee081',6,'center');
+  C(c,166,100,4,'#111');C(c,182,100,4,'#e63946');
+  c.lineWidth=2;c.strokeStyle='#111';c.beginPath();c.moveTo(142,33);c.lineTo(166,33);c.lineTo(166,96);c.stroke();
+  c.strokeStyle='#e63946';c.beginPath();c.moveTo(142,113);c.lineTo(182,113);c.lineTo(182,104);c.stroke()}
+
+/* ---------- flow ---------- */
+const show=(id,on)=>$(id).classList.toggle('show',on);
+function pips(){$('pips').innerHTML=walls.map(w=>'<i class="'+(w.gone?'on':'')+'"></i>').join('')}
+function reset(){walls=Q.map((_,i)=>({x:120+i*110,h:1,wob:0,gone:false}));qi=0;P.x=20;camX=0;state='title';spinning=false;rot=0;parts=[];confetti=[];
+  ['panel','vis','wheel','prize'].forEach(id=>show(id,false));show('title',true);pips()}
+function start(){show('title',false);sfx.sel();state='run'}
+function ask(){state='ask';locked=false;const q=Q[qi];$('qlab').textContent='QUESTION '+(qi+1)+'/'+Q.length;$('qtext').textContent=q.q;$('fb').textContent='';$('fb').className='';
+  $('opts').innerHTML=q.o.map((o,i)=>'<button class="opt" data-i="'+i+'"><span>'+'ABCD'[i]+'</span><b style="font-weight:400"></b></button>').join('');
+  [...$('opts').children].forEach((b,i)=>{b.querySelector('b').textContent=q.o[i];b.onclick=()=>answer(i)});show('panel',true)}
+function answer(i){if(state!=='ask'||locked)return;const b=$('opts').children[i];if(!b||b.disabled)return;
+  if(i===Q[qi].a){locked=true;b.classList.add('right');$('fb').textContent='Correct! The slime is weakening…';$('fb').className='ok';sfx.right();walls[qi].wob=1;
+    setTimeout(()=>{show('panel',false);state='visual';visT=0;$('vtopic').textContent=Q[qi].topic;$('vcap').textContent=Q[qi].cap;show('vis',true)},900)}
+  else{b.classList.add('wrong');b.disabled=true;$('fb').textContent='Not quite. The slime got thicker! Try again.';$('fb').className='';sfx.wrong();walls[qi].wob=1.5;
+    const pn=$('panel');pn.classList.remove('shake');void pn.offsetWidth;pn.classList.add('shake')}}
+function dissolve(){show('vis',false);state='dissolve';sfx.squelch()}
+function spin(){if(spinning)return;spinning=true;spinT=0;from=rot%(Math.PI*2);to=Math.PI*12-.5*SEG+(Math.random()-.5)*SEG*.5;$('spinBtn').textContent='GOOD LUCK…'}
+function primary(){if(state==='title')start();else if(state==='visual'&&visT>.6)dissolve();else if(state==='wheel')spin();else if(state==='prize'&&prizeT>1.5)reset()}
+
+$('startBtn').onclick=start;$('vis').onclick=()=>primary();$('spinBtn').onclick=e=>{e.stopPropagation();spin()};$('againBtn').onclick=e=>{e.stopPropagation();reset()};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'SND OFF':'SND ON'};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+  if(k===' '||k==='enter'){e.preventDefault();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();primary();return}
+  if(state==='ask'){let i='1234'.indexOf(k);if(i<0)i='abcd'.indexOf(k);if(i>=0){answer(i);return}}
+  if(k==='m')$('mute').click();if(k==='r')reset();
+  if(k==='f'){try{document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen().catch(()=>{})}catch(_){}}});
+
+function update(dt){t+=dt;
+  if(state==='run'){const tg=qi<walls.length?walls[qi].x-24:EXIT-10;
+    if(P.x<tg){P.x=Math.min(tg,P.x+46*dt);P.moving=true;P.ft+=dt;if(P.ft>.12){P.ft=0;P.frame^=1;if(P.frame)sfx.step()}}
+    else{P.moving=false;if(qi<walls.length)ask();else{state='wheel';$('spinBtn').textContent='SPIN';show('wheel',true)}}}
+  else P.moving=false;
+  if(state==='dissolve'){const w=walls[qi];w.h-=dt/1.3;
+    for(let k=0;k<3;k++)parts.push({x:w.x+(Math.random()-.5)*28,y:CEIL+(FLOOR-CEIL)*(1-Math.max(0,w.h))+Math.random()*6,vx:(Math.random()-.5)*40,vy:-Math.random()*50,l:1});
+    if(w.h<=0){w.h=0;w.gone=true;qi++;pips();state='run'}}
+  walls.forEach(w=>w.wob=Math.max(0,w.wob-dt*1.5));
+  const ct=Math.max(0,Math.min(P.x-60,EXIT+44-W));camX+=(ct-camX)*Math.min(1,dt*5);
+  parts=parts.filter(p=>(p.l-=dt*1.2)>0);parts.forEach(p=>{p.vy+=120*dt;p.x+=p.vx*dt;p.y=Math.min(FLOOR-2,p.y+p.vy*dt)});
+  if(spinning){spinT+=dt;const p=Math.min(1,spinT/5);rot=from+(to-from)*(1-(1-p)**4);const s=Math.floor(rot/SEG);if(s!==lastSeg){lastSeg=s;sfx.tick()}
+    if(p>=1){spinning=false;state='spun';$('spinBtn').textContent='GEL BOX!';setTimeout(()=>{show('wheel',false);state='prize';prizeT=0;show('prize',true);sfx.fan();
+      for(let k=0;k<160;k++)confetti.push({x:Math.random()*W,y:-Math.random()*200,vy:20+Math.random()*40,vx:(Math.random()-.5)*20,c:WCOL[k%8],ph:Math.random()*6})},900)}}
+  if(state==='visual')visT+=dt;if(state==='prize')prizeT+=dt;
+  confetti.forEach(p=>{p.y+=p.vy*dt;p.x+=p.vx*dt+Math.sin(t*3+p.ph)*.3;if(p.y>H&&state==='prize')p.y=-4});
+}
+function render(){drawScene();walls.forEach(drawWall);drawPlayer();parts.forEach(p=>R(g,p.x-camX,p.y,2,2,p.l>.5?'#b9dc55':'#6d8f22'));
+  fx.clearRect(0,0,W,H);confetti.forEach(p=>R(fx,p.x,p.y,2,Math.sin(t*8+p.ph)>0?2:1,p.c));
+  if(state==='visual')drawVis();if(state==='wheel'||state==='spun')drawWheel();if(state==='prize')drawGel(pc,prizeT)}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
