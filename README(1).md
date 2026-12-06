@@ -8,13 +8,6 @@ Open `index.html` in any modern browser. Everything (graphics, sound, questions)
 
 Controls: **Space** start/continue/spin · **1–4** or **A–D** answer · **M** mute · **R** restart · **F** fullscreen. Everything can also be clicked or tapped.
 
-## Host on GitHub Pages
-
-1. Create a new public repository and upload `index.html` (and this README) to the main branch.
-2. Go to **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, pick `main` and `/ (root)`, then **Save**.
-4. After a minute or two the game is live at `https://<your-username>.github.io/<repo-name>/`.
-
 ## Edit the questions
 
 Open `index.html` and find `EDIT YOUR QUESTIONS HERE` near the top of the script. Each question has:
